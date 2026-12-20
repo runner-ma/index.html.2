@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لعبة الهروب</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #101827;
+    font-family: Arial;
+    color: white;
+    text-align: center;
+    overflow: hidden;
+}
+
+#game {
+    width: 100%;
+    height: 100vh;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(#69b9ee,#d7edff 65%,#477c37 65%);
+}
+
+#menu {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg,#142b45,#397c75);
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+h1 {
+    font-size: 38px;
+    color: #ffe36a;
+    text-shadow: 2px 3px 5px black;
+}
+
+button {
+    border: none;
+    border-radius: 15px;
+    padding: 15px 30px;
+    font-size: 20px;
+    background: #ffb52e;
+    color: #222;
+    font-weight: bold;
+    margin: 10px;
+}
+
+#info {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    text-shadow: 2px 2px 3px black;
+    z-index: 2;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+#controls {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+}
+
+#controls button {
+    width: 110px;
+    background: #ffffffd9;
+}
+
+#message {
+    position: absolute;
+    top: 40%;
+    width: 100%;
+    font-size: 30px;
+    font-weight: bold;
+    color: yellow;
+    text-shadow: 2px 2px 5px black;
+    z-index: 3;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+    <div id="menu">
+        <h1>🐕 الهروب الكبير</h1>
+        <p>اهرب من الكلب وتجاوز جميع الحواجز!</p>
+        <input id="playerName" placeholder="أدخل اسمك"
+        style="padding:14px;border-radius:10px;border:0;text-align:center;font-size:18px">
+        <button onclick="startGame()">START ▶</button>
+    </div>
+
+    <div id="info">
+        <span id="level">Level 1</span>
+        <span id="score">0 / 10</span>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div id="message"></div>
+
+    <div id="controls">
+        <button onclick="jump()">⬆ قفز</button>
+        <button onclick="duck()">⬇ انحناء</button>
+    </div>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let W,H;
+function resize(){
+    W=canvas.width=window.innerWidth;
+    H=canvas.height=window.innerHeight;
+}
+resize();
+window.addEventListener("resize",resize);
+
+let running=false;
+let level=1;
+let passed=0;
+let needed=10;
+let speed=5;
+let distance=0;
+let obstacles=[];
+let player={
+    x:90,
+    y:0,
+    w:42,
+    h:65,
+    vy:0,
+    jumping:false,
+    ducking:false
+};
+
+let dog={x:20};
+
+function ground(){
+    return H*0.72;
+}
+
+function startGame(){
+
+    document.getElementById("menu").style.display="none";
+
+    level=1;
+    passed=0;
+    needed=10;
+    speed=5;
+    obstacles=[];
+    player.y=ground()-65;
+    player.vy=0;
+    distance=0;
+
+    running=true;
+
+    document.getElementById("message").innerText="اهرب من الكلب!";
+    setTimeout(()=>{
+        document.getElementById("message").innerText="";
+    },2000);
+
+    requestAnimationFrame(loop);
+}
+
+function jump(){
+    if(running && !player.jumping){
+        player.vy=-15;
+        player.jumping=true;
+        player.ducking=false;
+    }
+}
+
+function duck(){
+    if(running && !player.jumping){
+        player.ducking=true;
+        setTimeout(()=>player.ducking=false,650);
+    }
+}
+
+document.addEventListener("keydown",e=>{
+    if(e.code==="Space" || e.code==="ArrowUp") jump();
+    if(e.code==="ArrowDown") duck();
+});
+
+function createObstacle(){
+
+    let types=["rock","hole","wall","wood","wire"];
+
+    let type=types[Math.floor(Math.random()*types.length)];
+
+    let height=35+Math.random()*25+(level*3);
+
+    obstacles.push({
+        x:W+30,
+        y:ground(),
+        w:type==="hole"?65:45,
+        h:height,
+        type:type
+    });
+}
+
+function drawBackground(){
+
+    ctx.fillStyle="#69b9ee";
+    ctx.fillRect(0,0,W,H);
+
+    // الشمس
+    ctx.fillStyle="#ffeb72";
+    ctx.beginPath();
+    ctx.arc(W-65,90,38,0,Math.PI*2);
+    ctx.fill();
+
+    // الأشجار
+    for(let i=0;i<8;i++){
+        let x=(i*160-distance*0.3)%(W+160);
+        if(x<0)x+=W+160;
+
+        ctx.fillStyle="#75452c";
+        ctx.fillRect(x,ground()-100,20,100);
+
+        ctx.fillStyle="#247b36";
+        ctx.beginPath();
+        ctx.arc(x+10,ground()-110,40,0,Math.PI*2);
+        ctx.fill();
+    }
+
+    // الأرض
+    ctx.fillStyle="#438333";
+    ctx.fillRect(0,ground(),W,H-ground());
+
+    // الطريق
+    ctx.fillStyle="#77716b";
+    ctx.fillRect(0,ground()+5,W,H-ground()-5);
+
+    ctx.fillStyle="#eee";
+    for(let x=0;x<W;x+=100){
+        ctx.fillRect(x-(distance%100),ground()+55,50,5);
+    }
+}
+
+function drawGrandma(){
+
+    // العجوز في بداية المشهد
+    ctx.fillStyle="#5a3a24";
+    ctx.fillRect(35,ground()-65,12,65);
+
+    ctx.fillStyle="#8c4dbe";
+    ctx.fillRect(25,ground()-60,35,42);
+
+    ctx.fillStyle="#f1c5a0";
+    ctx.beginPath();
+    ctx.arc(43,ground()-76,17,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="#fff";
+    ctx.fillRect(35,ground()-94,18,8);
+
+    ctx.fillStyle="#fff";
+    ctx.font="16px Arial";
+    ctx.fillText("ساعدوني!",15,ground()-120);
+}
+
+function drawPlayer(){
+
+    let height=player.ducking?35:player.h;
+    let y=player.y+(player.h-height);
+
+    // الجسم
+    ctx.fillStyle="#253e83";
+    ctx.fillRect(player.x,y+20,player.w,height-20);
+
+    // الرأس
+    ctx.fillStyle="#e9b68e";
+    ctx.beginPath();
+    ctx.arc(player.x+22,y+10,14,0,Math.PI*2);
+    ctx.fill();
+
+    // الشعر
+    ctx.fillStyle="#29201b";
+    ctx.fillRect(player.x+10,y-5,25,9);
+
+    // الرجلان
+    ctx.fillStyle="#222";
+    ctx.fillRect(player.x+5,y+height-5,12,10);
+    ctx.fillRect(player.x+27,y+height-5,12,10);
+}
+
+function drawDog(){
+
+    let x=dog.x;
+    let y=ground()-32;
+
+    ctx.fillStyle="#a66b32";
+    ctx.fillRect(x,y+10,50,23);
+
+    ctx.beginPath();
+    ctx.arc(x+45,y+5,17,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="#222";
+    ctx.fillRect(x+52,y+2,5,5);
+
+    ctx.fillStyle="#71421f";
+    ctx.fillRect(x+42,y-13,10,15);
+
+    ctx.fillRect(x+5,y+28,8,12);
+    ctx.fillRect(x+35,y+28,8,12);
+}
+
+function drawObstacle(o){
+
+    if(o.type==="rock"){
+        ctx.fillStyle="#777";
+        ctx.beginPath();
+        ctx.moveTo(o.x,o.y);
+        ctx.lineTo(o.x+10,o.y-o.h);
+        ctx.lineTo(o.x+o.w,o.y-15);
+        ctx.lineTo(o.x+o.w,o.y);
+        ctx.fill();
+    }
+
+    if(o.type==="hole"){
+        ctx.fillStyle="#171717";
+        ctx.fillRect(o.x,o.y-3,o.w,18);
+    }
+
+    if(o.type==="wall"){
+        ctx.fillStyle="#9a6641";
+        ctx.fillRect(o.x,o.y-o.h,o.w,o.h);
+    }
+
+    if(o.type==="wood"){
+        ctx.fillStyle="#704321";
+        ctx.fillRect(o.x,o.y-25,o.w+15,25);
+    }
+
+    if(o.type==="wire"){
+        ctx.strokeStyle="#333";
+        ctx.lineWidth=5;
+        ctx.beginPath();
+        ctx.moveTo(o.x,o.y-45);
+        ctx.lineTo(o.x+o.w,o.y-45);
+        ctx.stroke();
+    }
+}
+
+let lastObstacle=0;
+
+function loop(){
+
+    if(!running)return;
+
+    drawBackground();
+
+    distance+=speed;
+
+    player.y+=player.vy;
+    player.vy+=0.8;
+
+    if(player.y>=ground()-65){
+        player.y=ground()-65;
+        player.vy=0;
+        player.jumping=false;
+    }
+
+    dog.x=Math.max(12,player.x-65);
+
+    drawGrandma();
+
+    drawDog();
+
+    drawPlayer();
+
+    lastObstacle++;
+
+    if(lastObstacle>95){
+        createObstacle();
+        lastObstacle=0;
+    }
+
+    for(let i=obstacles.length-1;i>=0;i--){
+
+        let o=obstacles[i];
+
+        o.x-=speed;
+
+        drawObstacle(o);
+
+        let ph=player.ducking?35:65;
+        let py=player.y+65-ph;
+
+        let collision=
+            player.x+player.w-8>o.x &&
+            player.x+8<o.x+o.w &&
+            py+ph>o.y-o.h+5 &&
+            py<o.y;
+
+        if(collision){
+
+            running=false;
+
+            document.getElementById("message").innerHTML=
+            "🐕 أمسك بك الكلب!<br><button onclick='restart()'>إعادة المحاولة</button>";
+
+            return;
+        }
+
+        if(o.x+o.w<player.x && !o.counted){
+            o.counted=true;
+            passed++;
+
+            document.getElementById("score").innerText=
+            passed+" / "+needed;
+
+            if(passed>=needed){
+                winLevel();
+                return;
+            }
+        }
+
+        if(o.x<-100){
+            obstacles.splice(i,1);
+        }
+    }
+
+    document.getElementById("level").innerText="Level "+level;
+
+    requestAnimationFrame(loop);
+}
+
+function winLevel(){
+
+    running=false;
+
+    document.getElementById("message").innerHTML=
+    "🏆 أحسنت! فزت بالمستوى "+level+
+    "<br><button onclick='nextLevel()'>المستوى التالي</button>";
+}
+
+function nextLevel(){
+
+    level++;
+    needed+=6;
+    passed=0;
+
+    speed+=0.8;
+    obstacles=[];
+    lastObstacle=0;
+
+    document.getElementById("score").innerText="0 / "+needed;
+    document.getElementById("message").innerText="";
+
+    player.y=ground()-65;
+
+    running=true;
+    requestAnimationFrame(loop);
+}
+
+function restart(){
+
+    level=1;
+    passed=0;
+    needed=10;
+    speed=5;
+    obstacles=[];
+    lastObstacle=0;
+
+    player.y=ground()-65;
+
+    document.getElementById("message").innerText="";
+    document.getElementById("score").innerText="0 / 10";
+
+    running=true;
+    requestAnimationFrame(loop);
+}
+
+</script>
+</body>
+</html>
