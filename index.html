@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>هروب الكرتون — قصة المستويات</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0;
+      background: #090f1d;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 10px;
+    }
+    .app {
+      width: 100%;
+      max-width: 560px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    }
+    .card {
+      background: #0f172a;
+      border: 1px solid #263248;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 14px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .pill {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 5px 9px;
+      border-radius: 999px;
+    }
+    .wrap {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      background: #0b1324;
+    }
+    canvas { display: block; width: 100%; height: 320px; touch-action: none; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, .82);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+    .btn {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-alt {
+      background: #334155;
+      color: #f8fafc;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .ctrl {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .ctrl:active { transform: scale(.98); background: #334155; }
+    .countdown {
+      font-size: 64px;
+      font-weight: 900;
+      color: #facc15;
+      text-shadow: 0 6px 24px rgba(250,204,21,.35);
+    }
+    .note { color: #94a3b8; font-size: 12px; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- واجهة تسجيل الدخول -->
+    <div id="authScreen" class="card">
+      <h2 style="margin:0;font-size:20px;">🔐 تسجيل الدخول — هروب الكرتون</h2>
+      <div style="font-size:13px;color:#94a3b8;">سجّل اسمك ورمز دخول لحفظ مستواك محلياً.</div>
+      <input id="userInput" type="text" placeholder="اسم اللاعب (مثال: abdessamad)" />
+      <input id="passInput" type="password" placeholder="رمز الدخول (4 أحرف أو أكثر)" />
+      <button id="loginBtn" class="btn">دخول وحفظ</button>
+      <div id="authErr" style="color:#f87171;font-size:12px;"></div>
+    </div>
+
+    <!-- شاشة اللعبة -->
+    <div id="gameScreen" class="hidden">
+      <div class="top">
+        <div>👤 <strong id="playerName">لاعب</strong></div>
+        <div class="pill">Level <span id="levelEl">1</span></div>
+        <div class="pill">الحواجز: <span id="clearedEl">0</span> / <span id="targetEl">15</span></div>
+      </div>
+
+      <div class="wrap">
+        <canvas id="game" width="560" height="320"></canvas>
+
+        <!-- شاشة START -->
+        <div id="startOverlay" class="overlay">
+          <div style="font-size:22px;font-weight:900;">المستوى <span id="startLevel">1</span></div>
+          <div style="font-size:13px;color:#cbd5e1;">تجاوز <span id="startTarget">15</span> حاجز بدون سقوط لتربح!</div>
+          <button id="startBtn" class="btn">START</button>
+        </div>
+
+        <!-- عد تنازلي 5 4 3 2 1 -->
+        <div id="countOverlay" class="overlay hidden">
+          <div id="countNum" class="countdown">5</div>
+          <div style="font-size:13px;color:#e2e8f0;">استعد للانطلاق...</div>
+        </div>
+
+        <!-- GAME OVER بوجهتين إعادة -->
+        <div id="overOverlay" class="overlay hidden">
+          <div style="font-size:26px;font-weight:900;color:#ef4444;">GAME OVER</div>
+          <div id="overText" style="font-size:13px;color:#e2e8f0;">هجم عليك الكلب بعد السقوط!</div>
+          <div class="row">
+            <button id="retryLevelBtn" class="btn">إعادة نفس المستوى</button>
+            <button id="retryStartBtn" class="btn btn-alt">إعادة من البداية (Level 1)</button>
+          </div>
+        </div>
+
+        <!-- فوز المستوى -->
+        <div id="winOverlay" class="overlay hidden">
+          <div style="font-size:22px;font-weight:900;color:#22c55e;">ربحت المستوى!  Rope Escape</div>
+          <div id="winText" style="font-size:13px;color:#e2e8f0;">طلع السارق بالحبل وانهار الكلب من التعب!</div>
+          <button id="nextLevelBtn" class="btn">المستوى التالي</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="jumpBtn" class="ctrl">⬆️ قفز (Space / ↑)</button>
+        <button id="soundBtn" class="ctrl">🔊</button>
+      </div>
+      <div class="note">المستوى 1 = 15 حاجز • المستوى 2 = 30 • المستوى 3 = 60 • وهكذا يتضاعف</div>
+    </div>
+  </div>
+
+  <script>
+    const authScreen = document.getElementById("authScreen");
+    const gameScreen = document.getElementById("gameScreen");
+    const userInput = document.getElementById("userInput");
+    const passInput = document.getElementById("passInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const authErr = document.getElementById("authErr");
+    const playerNameEl = document.getElementById("playerName");
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const levelEl = document.getElementById("levelEl");
+    const clearedEl = document.getElementById("clearedEl");
+    const targetEl = document.getElementById("targetEl");
+    const startLevelEl = document.getElementById("startLevel");
+    const startTargetEl = document.getElementById("startTarget");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const countOverlay = document.getElementById("countOverlay");
+    const countNumEl = document.getElementById("countNum");
+    const overOverlay = document.getElementById("overOverlay");
+    const winOverlay = document.getElementById("winOverlay");
+    const winText = document.getElementById("winText");
+
+    const startBtn = document.getElementById("startBtn");
+    const retryLevelBtn = document.getElementById("retryLevelBtn");
+    const retryStartBtn = document.getElementById("retryStartBtn");
+    const nextLevelBtn = document.getElementById("nextLevelBtn");
+    const jumpBtn = document.getElementById("jumpBtn");
+    const soundBtn = document.getElementById("soundBtn");
+
+    const GROUND_Y = 262;
+    let soundOn = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!soundOn) return null;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      } catch (_) { return null; }
+    }
+
+    function tone(freq, dur, type = "sine", delay = 0, vol = 0.08) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const start = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(start);
+      osc.stop(start + dur);
+    }
+
+    // أصوات السيناريو
+    function sfxCountdown() { tone(520, 0.12, "triangle", 0, 0.08); }
+    function sfxScream() {
+      tone(980, 0.18, "sawtooth", 0, 0.12);
+      tone(1280, 0.28, "triangle", 0.12, 0.13);
+      tone(740, 0.22, "sawtooth", 0.32, 0.1);
+    }
+    function sfxGrunt() { tone(210, 0.11, "sawtooth", 0, 0.09); tone(165, 0.08, "square", 0.06, 0.06); }
+    function sfxBark() { tone(360, 0.07, "square", 0.05, 0.08); tone(310, 0.08, "square", 0.14, 0.08); }
+    function sfxDogAttack() {
+      for (let i = 0; i < 4; i++) tone(290 + (i % 2) * 140, 0.08, "sawtooth", i * 0.08, 0.12);
+    }
+    function sfxWin() {
+      tone(523, 0.12, "triangle", 0, 0.1);
+      tone(659, 0.12, "triangle", 0.12, 0.1);
+      tone(784, 0.22, "triangle", 0.24, 0.12);
+    }
+
+    let currentUser = "لاعب";
+    let level = 1;
+    let targetObstacles = 15;
+    let cleared = 0;
+    let spawned = 0;
+    let phase = "menu"; // menu | countdown | intro | playing | gameover | win
+    let introTimer = 0;
+    let shoutText = "";
+    let ropeY = -120;
+    let dogCollapsed = false;
+    let dogAttackOffset = 0;
+    let speed = 5.4;
+    let spawnTimer = 40;
+    let obstacles = [];
+
+    const thief = { x: 165, y: GROUND_Y - 46, w: 32, h: 46, vy: 0, grounded: true, flexing: false };
+    const dog = { x: 42, y: GROUND_Y - 34, w: 42, h: 34 };
+    const grandma = { x: 370, y: GROUND_Y - 44, hasBag: true, screamed: false };
+
+    function calcTarget(lvl) {
+      return 15 * Math.pow(2, lvl - 1);
+    }
+
+    function saveProgress() {
+      localStorage.setItem("runner_user_" + currentUser, String(level));
+    }
+
+    function updateHud() {
+      targetObstacles = calcTarget(level);
+      levelEl.textContent = level;
+      clearedEl.textContent = cleared;
+      targetEl.textContent = targetObstacles;
+      startLevelEl.textContent = level;
+      startTargetEl.textContent = targetObstacles;
+    }
+
+    loginBtn.addEventListener("click", () => {
+      const u = userInput.value.trim();
+      const p = passInput.value.trim();
+      if (!u || p.length < 4) {
+        authErr.textContent = "أدخل اسماً ورمز دخول لا يقل عن 4 أحرف.";
+        return;
+      }
+      currentUser = u;
+      localStorage.setItem("runner_pass_" + u, p);
+      level = Number(localStorage.getItem("runner_user_" + u) || 1);
+      playerNameEl.textContent = currentUser;
+      authErr.textContent = "";
+      authScreen.classList.add("hidden");
+      gameScreen.classList.remove("hidden");
+      cleared = 0;
+      phase = "menu";
+      updateHud();
+      startOverlay.classList.remove("hidden");
+    });
+
+    function runCountdown(cb) {
+      phase = "countdown";
+      startOverlay.classList.add("hidden");
+      overOverlay.classList.add("hidden");
+      winOverlay.classList.add("hidden");
+      countOverlay.classList.remove("hidden");
+
+      let n = 5;
+      countNumEl.textContent = n;
+      sfxCountdown();
+
+      const timer = setInterval(() => {
+        n--;
+        if (n > 0) {
+          countNumEl.textContent = n;
+          sfxCountdown();
+        } else {
+          clearInterval(timer);
+          countOverlay.classList.add("hidden");
+          cb();
+        }
+      }, 650);
+    }
+
+    function startIntroThenPlay() {
+      obstacles = [];
+      cleared = 0;
+      spawned = 0;
+      speed = 5.4 + (level - 1) * 0.45;
+      spawnTimer = 45;
+      ropeY = -140;
+      dogCollapsed = false;
+      dogAttackOffset = 0;
+      thief.x = 120;
+      thief.y = GROUND_Y - 46;
+      thief.vy = 0;
+      thief.grounded = true;
+      thief.flexing = false;
+      dog.x = 24;
+      grandma.x = 390;
+      grandma.hasBag = true;
+      grandma.screamed = false;
+      shoutText = "";
+      introTimer = 0;
+      phase = "intro";
+      updateHud();
+    }
+
+    function jump() {
+      if (phase !== "playing") return;
+      if (thief.grounded) {
+        thief.vy = -12.4;
+        thief.grounded = false;
+        sfxGrunt();
+        sfxBark();
+      }
+    }
+
+    function triggerGameOver() {
+      phase = "gameover";
+      dogAttackOffset = 55;
+      sfxDogAttack();
+      overOverlay.classList.remove("hidden");
+    }
+
+    function triggerWin() {
+      phase = "win";
+      dogCollapsed = true;
+      thief.flexing = true;
+      ropeY = -30;
+      sfxWin();
+      winText.textContent = `تجاوزت ${targetObstacles} حاجز! السارق صعد بالحبل والكلب انهار من التعب.`;
+      winOverlay.classList.remove("hidden");
+      level++;
+      saveProgress();
+      updateHud();
+    }
+
+    function update() {
+      if (phase === "intro") {
+        introTimer++;
+        if (thief.x < grandma.x - 28) {
+          thief.x += 5.5;
+        } else if (grandma.hasBag) {
+          grandma.hasBag = false;
+          grandma.screamed = true;
+          shoutText = "آآآه! سرق حقيبتي!!";
+          sfxScream();
+        }
+        if (introTimer > 65) {
+          shoutText = "";
+          thief.x = 165;
+          dog.x = 46;
+          phase = "playing";
+        }
+        return;
+      }
+
+      if (phase === "win") {
+        if (ropeY < GROUND_Y - 120) ropeY += 3.2;
+        return;
+      }
+
+      if (phase !== "playing") return;
+
+      // جاذبية السارق
+      thief.vy += 0.63;
+      thief.y += thief.vy;
+      if (thief.y >= GROUND_Y - thief.h) {
+        thief.y = GROUND_Y - thief.h;
+        thief.vy = 0;
+        thief.grounded = true;
+      }
+
+      // توليد حواجز بقدر المستوى
+      if (spawned < targetObstacles) {
+        spawnTimer--;
+        if (spawnTimer <= 0) {
+          obstacles.push({ x: canvas.width + 20, y: GROUND_Y - 34, w: 26, h: 34, passed: false });
+          spawned++;
+          spawnTimer = Math.max(44, Math.floor(82 - level * 3 + Math.random() * 22));
+        }
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.x -= speed;
+
+        const hit =
+          thief.x < o.x + o.w - 4 &&
+          thief.x + thief.w - 4 > o.x &&
+          thief.y < o.y + o.h - 2 &&
+          thief.y + thief.h > o.y;
+
+        if (hit) {
+          triggerGameOver();
+          return;
+        }
+
+        if (!o.passed && o.x + o.w < thief.x) {
+          o.passed = true;
+          cleared++;
+          clearedEl.textContent = cleared;
+          if (cleared >= targetObstacles) {
+            triggerWin();
+            return;
+          }
+        }
+
+        if (o.x + o.w < -30) obstacles.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // سماء وأرض
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(0, GROUND_Y, canvas.width, 3);
+
+      // العجوزة في مشهد البداية
+      if (phase === "intro" || phase === "menu" || phase === "countdown") {
+        ctx.fillStyle = "#e879f9";
+        ctx.fillRect(grandma.x, GROUND_Y - 44, 24, 44);
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath(); ctx.arc(grandma.x + 12, GROUND_Y - 52, 10, 0, Math.PI * 2); ctx.fill();
+        if (grandma.hasBag) {
+          ctx.fillStyle = "#f59e0b";
+          ctx.fillRect(grandma.x - 10, GROUND_Y - 22, 12, 14);
+        }
+        if (shoutText) {
+          ctx.fillStyle = "#ef4444";
+          ctx.font = "bold 16px sans-serif";
+          ctx.fillText(shoutText, grandma.x - 45, GROUND_Y - 76);
+        }
+      }
+
+      // حبل الفوز
+      if (phase === "win") {
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(thief.x + 16, 0);
+        ctx.lineTo(thief.x + 16, ropeY + 46);
+        ctx.stroke();
+
+        ctx.fillStyle = "#22c55e";
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText("😎 أنا الرباح!", thief.x - 15, ropeY - 10);
+      }
+
+      // السارق
+      const drawY = phase === "win" ? ropeY : thief.y;
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(thief.x, drawY, thief.w, thief.h);
+      ctx.fillStyle = "#052e16";
+      ctx.fillRect(thief.x + 20, drawY + 8, 6, 6);
+
+      // الكلب (ينبح، يهجم عند السقوط، أو ينهار عند الفوز)
+      const dogX = phase === "gameover" ? thief.x - 18 + dogAttackOffset * 0.2 : dog.x;
+      if (dogCollapsed) {
+        ctx.fillStyle = "#a16207";
+        ctx.fillRect(dogX, GROUND_Y - 16, 46, 16);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText("😵 منهار", dogX, GROUND_Y - 22);
+      } else {
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(dogX, dog.y, dog.w, dog.h);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(dogX + dog.w - 8, dog.y + 8, 6, 6);
+      }
+
+      // الحواجز
+      for (const o of obstacles) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener("click", () => runCountdown(startIntroThenPlay));
+    retryLevelBtn.addEventListener("click", () => runCountdown(startIntroThenPlay));
+    retryStartBtn.addEventListener("click", () => {
+      level = 1;
+      saveProgress();
+      updateHud();
+      runCountdown(startIntroThenPlay);
+    });
+    nextLevelBtn.addEventListener("click", () => runCountdown(startIntroThenPlay));
+
+    jumpBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(); });
+    canvas.addEventListener("pointerdown", () => jump());
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "🔊" : "🔇";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); jump(); }
+    });
+
+    loop();
+  </script>
+</body>
+</html>
